@@ -1,27 +1,852 @@
-<button id="startBtn">Start Loop</button>
-<button id="stopBtn">Stop</button>
-<pre id="log"></pre>
-<script>
-  let timer = null, count = 0;
-  const maxAttempts = 5, intervalMs = 800;
-  const log = (msg) => { document.getElementById("log").textContent += msg + "\n"; };
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BRAWL LOOP SANDBOX — 10x Shop Simulator</title>
 
-  document.getElementById("startBtn").onclick = () => {
-    if (timer) return;
-    count = 0;
-    log("State: firing (sandbox)");
-    timer = setInterval(() => {
-      count++;
-      log(`#${count} brawlstars://shop -> simulated_cooldown`);
-      if (count >= maxAttempts) {
-        clearInterval(timer); timer = null;
-        log("State: tripped (maxAttempts reached)");
+  <!-- Tailwind CSS CDN for responsive layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter + Chakra Petch for bold arcade HUD display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Font Awesome 6.5.1 Icons (no emojis used in UI) -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+  />
+
+  <style>
+    :root {
+      --ink: #0b132b;
+      --royal-dark: #0d285c;
+      --royal-mid: #16439a;
+      --royal-light: #2563eb;
+      --gold: #ffd426;
+      --amber: #ff9e00;
+      --mint: #22e584;
+      --coral: #ff4d6d;
+      --cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      background-color: var(--royal-dark);
+      overflow-x: hidden;
+      /* Brawl-inspired royal blue gradient + diagonal stripes + halftone dot layer */
+      background-image:
+        radial-gradient(rgba(255, 212, 38, 0.14) 1.25px, transparent 1.25px),
+        repeating-linear-gradient(
+          -35deg,
+          rgba(255, 255, 255, 0.03) 0px,
+          rgba(255, 255, 255, 0.03) 14px,
+          rgba(11, 19, 43, 0.18) 14px,
+          rgba(11, 19, 43, 0.18) 28px
+        ),
+        linear-gradient(160deg, #1b4fb8 0%, #0d285c 52%, #071533 100%);
+      background-size: 22px 22px, auto, cover;
+      min-height: 100vh;
+    }
+
+    .font-brawl {
+      font-family: "Chakra Petch", "Inter", sans-serif;
+      letter-spacing: 0.03em;
+    }
+
+    /* Crisp dark ink comic/game outline */
+    .brawl-panel {
+      background: linear-gradient(180deg, rgba(22, 67, 154, 0.88) 0%, rgba(13, 40, 92, 0.94) 100%);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: 0 7px 0 var(--ink), 0 18px 34px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+    }
+
+    .brawl-glass {
+      background: rgba(7, 21, 51, 0.62);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .skew-badge {
+      transform: skewX(-10deg);
+      border: 2px solid var(--ink);
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .skew-badge > span,
+    .skew-badge > i {
+      transform: skewX(10deg);
+    }
+
+    /* Chunky 3D-extruded buttons */
+    .btn-brawl {
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      font-family: "Chakra Petch", sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.15s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-brawl:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn-brawl:active:not(:disabled) {
+      transform: translateY(5px);
+    }
+
+    .btn-brawl:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #ffe66d 0%, var(--gold) 48%, var(--amber) 100%);
+      color: var(--ink);
+      box-shadow: 0 7px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .btn-gold:active:not(:disabled) {
+      box-shadow: 0 2px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .btn-abort {
+      background: linear-gradient(180deg, #ff758f 0%, var(--coral) 55%, #c9184a 100%);
+      color: #ffffff;
+      box-shadow: 0 7px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-abort:active:not(:disabled) {
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .btn-blue:active:not(:disabled) {
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    /* Animated striped bar */
+    .progress-stripes {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.25) 0px,
+        rgba(255, 255, 255, 0.25) 10px,
+        transparent 10px,
+        transparent 20px
+      );
+      background-size: 28px 28px;
+      animation: stripeMove 0.9s linear infinite;
+    }
+
+    @keyframes stripeMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 28px 0; }
+    }
+
+    @keyframes pulseSlot {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 38, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(255, 212, 38, 0); }
+    }
+
+    .slot-active {
+      border-color: var(--gold) !important;
+      animation: pulseSlot 1.1s infinite;
+    }
+
+    /* Custom range slider */
+    input[type="range"].brawl-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: #071533;
+      border: 2px solid var(--ink);
+      outline: none;
+    }
+
+    input[type="range"].brawl-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffe66d, var(--amber));
+      border: 3px solid var(--ink);
+      box-shadow: 0 3px 0 var(--ink);
+      cursor: pointer;
+    }
+
+    /* Scrollbar for telemetry log */
+    .log-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .log-scroll::-webkit-scrollbar-track {
+      background: rgba(7, 21, 51, 0.6);
+      border-radius: 8px;
+    }
+    .log-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 212, 38, 0.45);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 md:p-7">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- TOP HUD BAR -->
+    <header class="brawl-panel px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 border-[3px] border-[#0b132b] shadow-[0_3px_0_#0b132b] flex items-center justify-center text-[#0b132b] text-lg">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <h1 class="font-brawl text-xl sm:text-2xl md:text-3xl font-bold tracking-wide text-white drop-shadow-[0_3px_0_#0b132b]">
+            BRAWL LOOP SANDBOX
+          </h1>
+        </div>
+        <div class="skew-badge bg-amber-400 text-[#0b132b] px-3 py-1 text-xs font-brawl font-bold uppercase flex items-center gap-1.5">
+          <i class="fa-solid fa-repeat"></i>
+          <span>10x SHOP SIMULATOR</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <div
+          id="statusPill"
+          class="skew-badge bg-slate-800 text-slate-100 px-3.5 py-1.5 text-xs sm:text-sm font-brawl font-bold uppercase flex items-center gap-2"
+        >
+          <i id="statusIcon" class="fa-solid fa-circle-pause text-amber-300"></i>
+          <span id="statusText">IDLE</span>
+        </div>
+
+        <button
+          id="resetBtn"
+          type="button"
+          class="btn-brawl btn-blue px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5"
+          title="重置所有槽位與遙測紀錄"
+        >
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN STAGE -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- LEFT / PRIMARY COLUMN (7 cols) -->
+      <section class="lg:col-span-7 space-y-5">
+
+        <!-- 1. HERO LAUNCH CARD -->
+        <div class="brawl-panel p-4 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+              <div class="text-xs font-brawl uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-link"></i>
+                <span>Target Deep-Link URI</span>
+              </div>
+              <div class="font-mono text-base sm:text-xl font-bold text-white bg-[#071533] border-2 border-[#0b132b] rounded-xl px-3.5 py-2 inline-flex items-center gap-2.5 shadow-inner">
+                <i class="fa-solid fa-store text-amber-400"></i>
+                <span>brawlstars://shop</span>
+              </div>
+            </div>
+
+            <div class="text-right">
+              <div class="text-xs font-brawl uppercase text-sky-200">Overall Progress</div>
+              <div id="overallPercent" class="font-brawl text-2xl sm:text-3xl font-bold text-amber-300">0%</div>
+            </div>
+          </div>
+
+          <!-- Overall Progress Bar -->
+          <div class="w-full h-5 rounded-full bg-[#071533] border-[3px] border-[#0b132b] overflow-hidden p-0.5">
+            <div
+              id="overallBar"
+              class="h-full w-0 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 progress-stripes transition-all duration-200"
+            ></div>
+          </div>
+
+          <!-- Sandbox Policy Note + Optional Single Probe Toggle -->
+          <div class="brawl-glass p-3.5 text-xs sm:text-sm text-sky-100 space-y-3">
+            <div class="flex items-start gap-2.5">
+              <i class="fa-solid fa-shield-halved text-amber-400 mt-0.5 text-base shrink-0"></i>
+              <p class="leading-relaxed">
+                <strong class="text-white">沙盒隔離說明：</strong>真實外部 App 跳轉會受瀏覽器手勢政策與系統協定註冊限制。本模擬器的 <strong class="text-amber-300">10x Loop 永遠只在瀏覽器沙盒內執行</strong>，絕不會在迴圈中呼叫 <code class="text-amber-200">location.href</code>。
+              </p>
+            </div>
+
+            <div class="pt-2 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-white">
+                <input
+                  id="enableProbeToggle"
+                  type="checkbox"
+                  class="w-4 h-4 accent-amber-400 rounded cursor-pointer"
+                />
+                <span>Attempt single real URI probe (1x)</span>
+              </label>
+
+              <button
+                id="singleProbeBtn"
+                type="button"
+                disabled
+                class="btn-brawl btn-blue px-3 py-1.5 text-xs flex items-center gap-1.5"
+              >
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                <span>Probe 1x</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. BIG CHUNKY START / ABORT CTA -->
+          <button
+            id="loopActionBtn"
+            type="button"
+            class="btn-brawl btn-gold w-full py-4 sm:py-5 text-xl sm:text-2xl flex items-center justify-center gap-3"
+          >
+            <i id="loopActionIcon" class="fa-solid fa-play"></i>
+            <span id="loopActionText">START 10x LOOP</span>
+          </button>
+
+          <!-- Summary Banner (shown on completion / abort) -->
+          <div
+            id="summaryBanner"
+            class="hidden rounded-xl border-[3px] border-[#0b132b] p-3.5 text-sm font-medium flex items-center justify-between gap-3"
+          >
+            <div class="flex items-center gap-2.5">
+              <i id="summaryIcon" class="fa-solid fa-flag-checkered text-lg"></i>
+              <span id="summaryText"></span>
+            </div>
+            <span id="summaryBadge" class="font-brawl text-xs uppercase px-2.5 py-1 rounded bg-[#0b132b]/40"></span>
+          </div>
+        </div>
+
+        <!-- 3. 10-SLOT VISUAL CYCLE TRACK -->
+        <div class="brawl-panel p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-brawl text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-amber-400"></i>
+              <span>10-Slot Cycle Track</span>
+            </h2>
+            <span id="cycleCounter" class="font-mono text-xs sm:text-sm text-amber-200 font-semibold">
+              Cycle 0 / 10
+            </span>
+          </div>
+
+          <div id="slotGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+            <!-- Populated dynamically by JS (Slot #1 to #10) -->
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT / CONTROLS & TELEMETRY COLUMN (5 cols) -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- 4. CONTROLS PANEL -->
+        <div class="brawl-panel p-4 sm:p-5 space-y-4">
+          <h2 class="font-brawl text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-amber-400"></i>
+            <span>Simulation Controls</span>
+          </h2>
+
+          <!-- Interval Slider -->
+          <div class="brawl-glass p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <label for="intervalSlider" class="font-semibold text-sky-100 flex items-center gap-1.5">
+                <i class="fa-solid fa-gauge-high text-amber-300"></i>
+                <span>Cycle Interval</span>
+              </label>
+              <span id="intervalReadout" class="font-mono font-bold text-amber-300">650 ms</span>
+            </div>
+            <input
+              id="intervalSlider"
+              type="range"
+              min="250"
+              max="1500"
+              step="50"
+              value="650"
+              class="brawl-slider"
+            />
+            <div class="flex justify-between text-[11px] font-mono text-sky-300/80">
+              <span>250ms</span>
+              <span>875ms</span>
+              <span>1500ms</span>
+            </div>
+          </div>
+
+          <!-- Response Profile Selector -->
+          <div class="brawl-glass p-3.5 space-y-2">
+            <label for="profileSelect" class="block text-sm font-semibold text-sky-100 flex items-center gap-1.5">
+              <i class="fa-solid fa-server text-amber-300"></i>
+              <span>Simulated Response Profile</span>
+            </label>
+            <select
+              id="profileSelect"
+              class="w-full rounded-xl bg-[#071533] text-white border-2 border-[#0b132b] px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-amber-400"
+            >
+              <option value="guard">Realistic Guard (429/Fallback)</option>
+              <option value="bridge">Bridge Auth Required</option>
+              <option value="mock">Local Mock OK</option>
+            </select>
+            <p id="profileDesc" class="text-xs text-sky-200/85 leading-relaxed">
+              模擬邊緣守衛與速率限制：前幾次可能回傳 200/Fallback，高頻連續觸發後觸發 429 冷卻。
+            </p>
+          </div>
+        </div>
+
+        <!-- 5. LIVE TELEMETRY LOG CONSOLE -->
+        <div class="brawl-panel p-4 sm:p-5 flex flex-col h-[410px] sm:h-[460px]">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-brawl text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-terminal text-emerald-400"></i>
+              <span>Live Telemetry Log</span>
+            </h2>
+
+            <div class="flex items-center gap-2">
+              <button
+                id="copyLogBtn"
+                type="button"
+                class="btn-brawl btn-blue px-2.5 py-1.5 text-xs flex items-center gap-1"
+                title="複製紀錄"
+              >
+                <i class="fa-solid fa-copy"></i>
+                <span id="copyLogLabel">Copy</span>
+              </button>
+              <button
+                id="clearLogBtn"
+                type="button"
+                class="btn-brawl btn-blue px-2.5 py-1.5 text-xs flex items-center gap-1"
+                title="清除紀錄"
+              >
+                <i class="fa-solid fa-trash-can"></i>
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="logConsole"
+            class="log-scroll flex-1 overflow-y-auto rounded-xl bg-[#050e24] border-2 border-[#0b132b] p-3 font-mono text-xs space-y-1.5"
+          ></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const TOTAL_CYCLES = 10;
+
+      // DOM references
+      const statusPill = document.getElementById("statusPill");
+      const statusIcon = document.getElementById("statusIcon");
+      const statusText = document.getElementById("statusText");
+      const resetBtn = document.getElementById("resetBtn");
+
+      const overallPercent = document.getElementById("overallPercent");
+      const overallBar = document.getElementById("overallBar");
+      const cycleCounter = document.getElementById("cycleCounter");
+      const slotGrid = document.getElementById("slotGrid");
+
+      const loopActionBtn = document.getElementById("loopActionBtn");
+      const loopActionIcon = document.getElementById("loopActionIcon");
+      const loopActionText = document.getElementById("loopActionText");
+
+      const enableProbeToggle = document.getElementById("enableProbeToggle");
+      const singleProbeBtn = document.getElementById("singleProbeBtn");
+
+      const summaryBanner = document.getElementById("summaryBanner");
+      const summaryIcon = document.getElementById("summaryIcon");
+      const summaryText = document.getElementById("summaryText");
+      const summaryBadge = document.getElementById("summaryBadge");
+
+      const intervalSlider = document.getElementById("intervalSlider");
+      const intervalReadout = document.getElementById("intervalReadout");
+      const profileSelect = document.getElementById("profileSelect");
+      const profileDesc = document.getElementById("profileDesc");
+
+      const logConsole = document.getElementById("logConsole");
+      const copyLogBtn = document.getElementById("copyLogBtn");
+      const copyLogLabel = document.getElementById("copyLogLabel");
+      const clearLogBtn = document.getElementById("clearLogBtn");
+
+      // Simulation state
+      let isRunning = false;
+      let abortController = null;
+      let completedCount = 0;
+
+      const PROFILE_META = {
+        guard: {
+          desc: "模擬邊緣守衛與速率限制：前幾次可能回傳 200/Fallback，高頻連續觸發後觸發 429 冷卻。",
+          outcomes: [
+            { code: "200 OK", badge: "DONE", tone: "text-emerald-300", latency: 110 },
+            { code: "302 FALLBACK", badge: "DONE", tone: "text-sky-300", latency: 145 },
+            { code: "429 RATE_LIMIT", badge: "COOLDOWN", tone: "text-amber-300", latency: 210 },
+            { code: "429 GUARD_TRIP", badge: "COOLDOWN", tone: "text-rose-300", latency: 185 }
+          ]
+        },
+        bridge: {
+          desc: "模擬原生 Bridge 驗證：每次派發皆需 JWT + window.bridge 交握，未通過則回傳 401/403。",
+          outcomes: [
+            { code: "401 BRIDGE_AUTH", badge: "COOLDOWN", tone: "text-amber-300", latency: 160 },
+            { code: "403 JWT_REQUIRED", badge: "COOLDOWN", tone: "text-rose-300", latency: 135 },
+            { code: "204 SHELL_ONLY", badge: "DONE", tone: "text-sky-300", latency: 120 }
+          ]
+        },
+        mock: {
+          desc: "純本機 Mock 模式：所有 10 個沙盒迴圈皆回傳 200 MOCK_OK，方便測試 UI 節奏。",
+          outcomes: [
+            { code: "200 MOCK_OK", badge: "DONE", tone: "text-emerald-300", latency: 65 }
+          ]
+        }
+      };
+
+      // Build 10 visual slots
+      function buildSlots() {
+        slotGrid.innerHTML = "";
+        for (let i = 1; i <= TOTAL_CYCLES; i++) {
+          const card = document.createElement("div");
+          card.id = `slot-${i}`;
+          card.className =
+            "brawl-glass p-2.5 border-2 border-[#0b132b] rounded-xl flex flex-col justify-between gap-2 transition-all";
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-brawl text-xs font-bold text-white">#${i}</span>
+              <span id="slot-badge-${i}" class="text-[10px] font-brawl font-bold uppercase px-1.5 py-0.5 rounded bg-slate-700 text-slate-200">
+                PENDING
+              </span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[#050e24] overflow-hidden border border-[#0b132b]">
+              <div id="slot-bar-${i}" class="h-full w-0 bg-amber-400 transition-all duration-150"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-mono text-sky-200/80">
+              <span id="slot-code-${i}">--</span>
+              <span id="slot-lat-${i}">0ms</span>
+            </div>
+          `;
+          slotGrid.appendChild(card);
+        }
       }
-    }, intervalMs);
-  };
 
-  document.getElementById("stopBtn").onclick = () => {
-    clearInterval(timer); timer = null;
-    log("State: idle (stopped)");
-  };
-</script>
+      function setStatusPill(state) {
+        statusPill.className =
+          "skew-badge px-3.5 py-1.5 text-xs sm:text-sm font-brawl font-bold uppercase flex items-center gap-2";
+        if (state === "RUNNING") {
+          statusPill.classList.add("bg-amber-400", "text-[#0b132b]");
+          statusIcon.className = "fa-solid fa-spinner fa-spin text-[#0b132b]";
+        } else if (state === "COOLDOWN") {
+          statusPill.classList.add("bg-rose-500", "text-white");
+          statusIcon.className = "fa-solid fa-hourglass-half text-white";
+        } else if (state === "COMPLETE") {
+          statusPill.classList.add("bg-emerald-400", "text-[#0b132b]");
+          statusIcon.className = "fa-solid fa-circle-check text-[#0b132b]";
+        } else {
+          statusPill.classList.add("bg-slate-800", "text-slate-100");
+          statusIcon.className = "fa-solid fa-circle-pause text-amber-300";
+        }
+        statusText.textContent = state;
+      }
+
+      function setLoopButtonRunning(running) {
+        if (running) {
+          loopActionBtn.classList.remove("btn-gold");
+          loopActionBtn.classList.add("btn-abort");
+          loopActionIcon.className = "fa-solid fa-stop";
+          loopActionText.textContent = "ABORT 10x LOOP";
+        } else {
+          loopActionBtn.classList.remove("btn-abort");
+          loopActionBtn.classList.add("btn-gold");
+          loopActionIcon.className = "fa-solid fa-play";
+          loopActionText.textContent = "START 10x LOOP";
+        }
+        intervalSlider.disabled = running;
+        profileSelect.disabled = running;
+        resetBtn.disabled = running;
+        singleProbeBtn.disabled = running || !enableProbeToggle.checked;
+      }
+
+      function updateSlot(index, { badge, badgeClass, progress, code, latency, active }) {
+        const card = document.getElementById(`slot-${index}`);
+        const badgeEl = document.getElementById(`slot-badge-${index}`);
+        const barEl = document.getElementById(`slot-bar-${index}`);
+        const codeEl = document.getElementById(`slot-code-${index}`);
+        const latEl = document.getElementById(`slot-lat-${index}`);
+
+        if (!card) return;
+        card.classList.toggle("slot-active", Boolean(active));
+        badgeEl.textContent = badge;
+        badgeEl.className = `text-[10px] font-brawl font-bold uppercase px-1.5 py-0.5 rounded ${badgeClass}`;
+        barEl.style.width = `${progress}%`;
+        if (code !== undefined) codeEl.textContent = code;
+        if (latency !== undefined) latEl.textContent = `${latency}ms`;
+      }
+
+      function updateOverall(doneCount) {
+        completedCount = doneCount;
+        const pct = Math.round((doneCount / TOTAL_CYCLES) * 100);
+        overallPercent.textContent = `${pct}%`;
+        overallBar.style.width = `${pct}%`;
+        cycleCounter.textContent = `Cycle ${doneCount} / ${TOTAL_CYCLES}`;
+      }
+
+      function appendLog(levelTone, code, message) {
+        const now = new Date();
+        const ts = now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0");
+        const row = document.createElement("div");
+        row.className = "flex items-start gap-2 leading-snug";
+        row.innerHTML = `
+          <span class="text-slate-400 shrink-0">[${ts}]</span>
+          <span class="font-bold shrink-0 ${levelTone}">${code}</span>
+          <span class="text-slate-100 break-all">${message}</span>
+        `;
+        logConsole.appendChild(row);
+        logConsole.scrollTop = logConsole.scrollHeight;
+      }
+
+      function showSummary(kind, text, badge) {
+        summaryBanner.classList.remove("hidden", "bg-emerald-500/20", "text-emerald-200", "bg-rose-500/20", "text-rose-200");
+        if (kind === "ok") {
+          summaryBanner.classList.add("bg-emerald-500/20", "text-emerald-200");
+          summaryIcon.className = "fa-solid fa-circle-check text-emerald-300 text-lg";
+        } else {
+          summaryBanner.classList.add("bg-rose-500/20", "text-rose-200");
+          summaryIcon.className = "fa-solid fa-ban text-rose-300 text-lg";
+        }
+        summaryText.textContent = text;
+        summaryBadge.textContent = badge;
+      }
+
+      function sleepAbortable(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal.aborted) {
+            reject(new DOMException("Aborted", "AbortError"));
+            return;
+          }
+          const timer = setTimeout(() => {
+            signal.removeEventListener("abort", onAbort);
+            resolve();
+          }, ms);
+
+          function onAbort() {
+            clearTimeout(timer);
+            reject(new DOMException("Aborted", "AbortError"));
+          }
+          signal.addEventListener("abort", onAbort, { once: true });
+        });
+      }
+
+      function pickOutcome(profileKey, cycleIdx) {
+        const meta = PROFILE_META[profileKey] || PROFILE_META.guard;
+        if (profileKey === "mock") {
+          return meta.outcomes[0];
+        }
+        if (profileKey === "bridge") {
+          return meta.outcomes[(cycleIdx - 1) % meta.outcomes.length];
+        }
+        // Realistic guard escalates rate-limit/cooldown after early cycles
+        if (cycleIdx <= 2) return meta.outcomes[0];
+        if (cycleIdx <= 4) return meta.outcomes[1];
+        if (cycleIdx <= 7) return meta.outcomes[2];
+        return meta.outcomes[3];
+      }
+
+      async function runTenCycleLoop() {
+        if (isRunning) {
+          abortController?.abort();
+          return;
+        }
+
+        isRunning = true;
+        abortController = new AbortController();
+        const { signal } = abortController;
+
+        summaryBanner.classList.add("hidden");
+        buildSlots();
+        updateOverall(0);
+        setLoopButtonRunning(true);
+        setStatusPill("RUNNING");
+
+        const intervalMs = Number(intervalSlider.value) || 650;
+        const profileKey = profileSelect.value;
+
+        appendLog("text-amber-300", "SANDBOX", `Starting 10x brawlstars://shop loop (interval=${intervalMs}ms, profile=${profileKey}).`);
+
+        let completed = 0;
+
+        try {
+          for (let i = 1; i <= TOTAL_CYCLES; i++) {
+            updateSlot(i, {
+              badge: "PROBE",
+              badgeClass: "bg-amber-400 text-[#0b132b]",
+              progress: 45,
+              code: "DISPATCH",
+              latency: 0,
+              active: true
+            });
+            appendLog("text-sky-300", `#${i}/10`, "Sandbox dispatch brawlstars://shop (no external location.href).");
+
+            const probeMs = Math.min(220, Math.round(intervalMs * 0.35));
+            await sleepAbortable(probeMs, signal);
+
+            const outcome = pickOutcome(profileKey, i);
+            const jitter = Math.floor(Math.random() * 55);
+            const latency = outcome.latency + jitter;
+
+            if (outcome.badge === "COOLDOWN") {
+              setStatusPill("COOLDOWN");
+              updateSlot(i, {
+                badge: "COOLDOWN",
+                badgeClass: "bg-rose-500 text-white",
+                progress: 100,
+                code: outcome.code,
+                latency,
+                active: false
+              });
+            } else {
+              setStatusPill("RUNNING");
+              updateSlot(i, {
+                badge: "DONE",
+                badgeClass: "bg-emerald-400 text-[#0b132b]",
+                progress: 100,
+                code: outcome.code,
+                latency,
+                active: false
+              });
+            }
+
+            completed = i;
+            updateOverall(completed);
+            appendLog(outcome.tone, outcome.code, `Slot #${i} finished in ${latency}ms.`);
+
+            if (i < TOTAL_CYCLES) {
+              const waitMs = Math.max(120, intervalMs - probeMs);
+              await sleepAbortable(waitMs, signal);
+            }
+          }
+
+          setStatusPill("COMPLETE");
+          appendLog("text-emerald-300", "COMPLETE", "All 10 sandbox cycles finished.");
+          showSummary("ok", "10 次沙盒迴圈已完成，全程未觸發外部協議跳轉。", "10/10 DONE");
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            for (let i = completed + 1; i <= TOTAL_CYCLES; i++) {
+              updateSlot(i, {
+                badge: "PENDING",
+                badgeClass: "bg-slate-700 text-slate-300",
+                progress: 0,
+                code: "ABORTED",
+                latency: 0,
+                active: false
+              });
+            }
+            setStatusPill("IDLE");
+            appendLog("text-rose-300", "ABORTED", `Loop stopped by user at cycle ${completed}/${TOTAL_CYCLES}.`);
+            showSummary("abort", `已中止迴圈（完成 ${completed} / ${TOTAL_CYCLES} 次）。`, "ABORTED");
+          } else {
+            setStatusPill("IDLE");
+            appendLog("text-rose-400", "ERROR", err?.message || "Unexpected sandbox error.");
+          }
+        } finally {
+          isRunning = false;
+          abortController = null;
+          setLoopButtonRunning(false);
+        }
+      }
+
+      function resetAll() {
+        if (isRunning) return;
+        buildSlots();
+        updateOverall(0);
+        summaryBanner.classList.add("hidden");
+        setStatusPill("IDLE");
+        logConsole.innerHTML = "";
+        appendLog("text-sky-300", "READY", "Sandbox reset. Click START 10x LOOP to run 10 simulated cycles.");
+      }
+
+      // Event bindings
+      loopActionBtn.addEventListener("click", runTenCycleLoop);
+      resetBtn.addEventListener("click", resetAll);
+
+      intervalSlider.addEventListener("input", () => {
+        intervalReadout.textContent = `${intervalSlider.value} ms`;
+      });
+
+      profileSelect.addEventListener("change", () => {
+        const meta = PROFILE_META[profileSelect.value] || PROFILE_META.guard;
+        profileDesc.textContent = meta.desc;
+      });
+
+      enableProbeToggle.addEventListener("change", () => {
+        singleProbeBtn.disabled = isRunning || !enableProbeToggle.checked;
+      });
+
+      // Explicit single (1x) real URI probe — strictly outside the 10x loop
+      singleProbeBtn.addEventListener("click", () => {
+        if (isRunning || !enableProbeToggle.checked) return;
+        appendLog("text-amber-300", "PROBE-1X", "Explicit single probe triggered for brawlstars://shop (outside 10x loop).");
+        try {
+          const anchor = document.createElement("a");
+          anchor.href = "brawlstars://shop";
+          anchor.rel = "noopener noreferrer";
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+        } catch (e) {
+          appendLog("text-rose-300", "PROBE-ERR", e?.message || "Protocol dispatch blocked.");
+        }
+      });
+
+      copyLogBtn.addEventListener("click", () => {
+        const text = logConsole.innerText || "";
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          copyLogLabel.textContent = "Copied";
+          setTimeout(() => { copyLogLabel.textContent = "Copy"; }, 1200);
+        } catch (_) {
+          copyLogLabel.textContent = "Failed";
+        }
+        ta.remove();
+      });
+
+      clearLogBtn.addEventListener("click", () => {
+        logConsole.innerHTML = "";
+        appendLog("text-slate-400", "CLEAR", "Telemetry log cleared.");
+      });
+
+      // Initial render
+      buildSlots();
+      updateOverall(0);
+      setStatusPill("IDLE");
+      appendLog("text-sky-300", "READY", "Sandbox initialized. Click START 10x LOOP to simulate 10 cycles.");
+    })();
+  </script>
+</body>
+</html>
