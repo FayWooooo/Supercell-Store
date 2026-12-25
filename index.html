@@ -292,31 +292,31 @@
           <!-- Sandbox Policy Note + Optional Single Probe Toggle -->
           <div class="brawl-glass p-3.5 text-xs sm:text-sm text-sky-100 space-y-3">
             <div class="flex items-start gap-2.5">
-              <i class="fa-solid fa-shield-halved text-amber-400 mt-0.5 text-base shrink-0"></i>
+          <!-- Sandbox Policy Note + Real Dispatch Mode Toggle for 10x Loop -->
+          <div class="brawl-glass p-3.5 text-xs sm:text-sm text-sky-100 space-y-3">
+            <div class="flex items-start gap-2.5">
+              <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 text-base shrink-0"></i>
               <p class="leading-relaxed">
-                <strong class="text-white">沙盒隔離說明：</strong>真實外部 App 跳轉會受瀏覽器手勢政策與系統協定註冊限制。本模擬器的 <strong class="text-amber-300">10x Loop 永遠只在瀏覽器沙盒內執行</strong>，絕不會在迴圈中呼叫 <code class="text-amber-200">location.href</code>。
+                <strong class="text-white">瀏覽器／作業系統限制提示：</strong>在第一次使用者手勢之後，多數瀏覽器與 OS 會對非同步迴圈中的重複自訂協定（<code class="text-amber-200">brawlstars://shop</code>）派發進行<strong>攔截、節流、逾時或忽略</strong>，且未註冊協定時不會跳轉。
               </p>
             </div>
 
             <div class="pt-2 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
               <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-white">
                 <input
-                  id="enableProbeToggle"
+                  id="realDispatchToggle"
                   type="checkbox"
                   class="w-4 h-4 accent-amber-400 rounded cursor-pointer"
                 />
-                <span>Attempt single real URI probe (1x)</span>
+                <span>Real Protocol Dispatch in 10x Loop (<code class="text-amber-200">brawlstars://shop</code>)</span>
               </label>
 
-              <button
-                id="singleProbeBtn"
-                type="button"
-                disabled
-                class="btn-brawl btn-blue px-3 py-1.5 text-xs flex items-center gap-1.5"
+              <span
+                id="dispatchModeBadge"
+                class="font-brawl text-[11px] uppercase px-2.5 py-1 rounded bg-slate-700 text-amber-200 border border-[#0b132b]"
               >
-                <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                <span>Probe 1x</span>
-              </button>
+                MODE: SANDBOX
+              </span>
             </div>
           </div>
 
@@ -476,8 +476,8 @@
       const loopActionIcon = document.getElementById("loopActionIcon");
       const loopActionText = document.getElementById("loopActionText");
 
-      const enableProbeToggle = document.getElementById("enableProbeToggle");
-      const singleProbeBtn = document.getElementById("singleProbeBtn");
+      const realDispatchToggle = document.getElementById("realDispatchToggle");
+      const dispatchModeBadge = document.getElementById("dispatchModeBadge");
 
       const summaryBanner = document.getElementById("summaryBanner");
       const summaryIcon = document.getElementById("summaryIcon");
@@ -586,7 +586,19 @@
         intervalSlider.disabled = running;
         profileSelect.disabled = running;
         resetBtn.disabled = running;
-        singleProbeBtn.disabled = running || !enableProbeToggle.checked;
+        realDispatchToggle.disabled = running;
+      }
+
+      function syncDispatchModeBadge() {
+        if (realDispatchToggle.checked) {
+          dispatchModeBadge.textContent = "MODE: REAL 10x DISPATCH";
+          dispatchModeBadge.className =
+            "font-brawl text-[11px] uppercase px-2.5 py-1 rounded bg-amber-400 text-[#0b132b] border border-[#0b132b]";
+        } else {
+          dispatchModeBadge.textContent = "MODE: SANDBOX";
+          dispatchModeBadge.className =
+            "font-brawl text-[11px] uppercase px-2.5 py-1 rounded bg-slate-700 text-amber-200 border border-[#0b132b]";
+        }
       }
 
       function updateSlot(index, { badge, badgeClass, progress, code, latency, active }) {
@@ -674,6 +686,71 @@
         return meta.outcomes[3];
       }
 
+      // Attempt a single protocol dispatch inside the 10x loop and classify browser/OS response
+      async function dispatchProtocolAttempt(uri, timeoutMs, signal) {
+        const startedAt = performance.now();
+        let visibilityChanged = false;
+        let blurObserved = false;
+
+        const onVisibility = () => {
+          if (document.hidden) visibilityChanged = true;
+        };
+        const onBlur = () => {
+          blurObserved = true;
+        };
+
+        document.addEventListener("visibilitychange", onVisibility);
+        window.addEventListener("blur", onBlur);
+
+        try {
+          const anchor = document.createElement("a");
+          anchor.href = uri;
+          anchor.rel = "noopener noreferrer";
+          anchor.style.display = "none";
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+
+          await sleepAbortable(timeoutMs, signal);
+
+          const elapsed = Math.max(1, Math.round(performance.now() - startedAt));
+          if (visibilityChanged || blurObserved) {
+            return {
+              status: "DISPATCHED",
+              badge: "DISPATCHED",
+              badgeClass: "bg-emerald-400 text-[#0b132b]",
+              tone: "text-emerald-300",
+              latency: elapsed,
+              detail: "Window blur/visibility detected; OS handler may have invoked."
+            };
+          }
+          return {
+            status: "TIMEOUT",
+            badge: "TIMEOUT",
+            badgeClass: "bg-amber-400 text-[#0b132b]",
+            tone: "text-amber-300",
+            latency: elapsed,
+            detail: "No focus loss/handler ack before timeout (blocked, throttled, or unregistered)."
+          };
+        } catch (err) {
+          const elapsed = Math.max(1, Math.round(performance.now() - startedAt));
+          if (err && err.name === "AbortError") {
+            throw err;
+          }
+          return {
+            status: "BLOCKED",
+            badge: "BLOCKED",
+            badgeClass: "bg-rose-500 text-white",
+            tone: "text-rose-300",
+            latency: elapsed,
+            detail: err?.message || "Protocol dispatch blocked by browser/OS policy."
+          };
+        } finally {
+          document.removeEventListener("visibilitychange", onVisibility);
+          window.removeEventListener("blur", onBlur);
+        }
+      }
+
       async function runTenCycleLoop() {
         if (isRunning) {
           abortController?.abort();
@@ -692,55 +769,85 @@
 
         const intervalMs = Number(intervalSlider.value) || 650;
         const profileKey = profileSelect.value;
+        const useRealDispatch = Boolean(realDispatchToggle.checked);
+        const stats = { DISPATCHED: 0, BLOCKED: 0, TIMEOUT: 0, ABORTED: 0, SIMULATED: 0 };
 
-        appendLog("text-amber-300", "SANDBOX", `Starting 10x brawlstars://shop loop (interval=${intervalMs}ms, profile=${profileKey}).`);
+        appendLog(
+          "text-amber-300",
+          useRealDispatch ? "REAL-10X" : "SANDBOX",
+          `Starting 10x brawlstars://shop loop (mode=${useRealDispatch ? "real-dispatch" : "sandbox"}, interval=${intervalMs}ms, profile=${profileKey}).`
+        );
 
         let completed = 0;
 
         try {
           for (let i = 1; i <= TOTAL_CYCLES; i++) {
             updateSlot(i, {
-              badge: "PROBE",
+              badge: useRealDispatch ? "DISPATCH" : "PROBE",
               badgeClass: "bg-amber-400 text-[#0b132b]",
               progress: 45,
-              code: "DISPATCH",
+              code: useRealDispatch ? "URI_TRY" : "DISPATCH",
               latency: 0,
               active: true
             });
-            appendLog("text-sky-300", `#${i}/10`, "Sandbox dispatch brawlstars://shop (no external location.href).");
 
-            const probeMs = Math.min(220, Math.round(intervalMs * 0.35));
-            await sleepAbortable(probeMs, signal);
+            const probeMs = Math.min(280, Math.max(120, Math.round(intervalMs * 0.45)));
 
-            const outcome = pickOutcome(profileKey, i);
-            const jitter = Math.floor(Math.random() * 55);
-            const latency = outcome.latency + jitter;
+            if (useRealDispatch) {
+              appendLog("text-sky-300", `#${i}/10`, "Attempting real protocol dispatch brawlstars://shop...");
+              const result = await dispatchProtocolAttempt("brawlstars://shop", probeMs, signal);
+              stats[result.status] = (stats[result.status] || 0) + 1;
 
-            if (outcome.badge === "COOLDOWN") {
-              setStatusPill("COOLDOWN");
+              if (result.status === "BLOCKED" || result.status === "TIMEOUT") {
+                setStatusPill("COOLDOWN");
+              } else {
+                setStatusPill("RUNNING");
+              }
+
               updateSlot(i, {
-                badge: "COOLDOWN",
-                badgeClass: "bg-rose-500 text-white",
+                badge: result.badge,
+                badgeClass: result.badgeClass,
                 progress: 100,
-                code: outcome.code,
-                latency,
+                code: result.status,
+                latency: result.latency,
                 active: false
               });
+              appendLog(result.tone, result.status, `Slot #${i} (${result.latency}ms): ${result.detail}`);
             } else {
-              setStatusPill("RUNNING");
-              updateSlot(i, {
-                badge: "DONE",
-                badgeClass: "bg-emerald-400 text-[#0b132b]",
-                progress: 100,
-                code: outcome.code,
-                latency,
-                active: false
-              });
+              appendLog("text-sky-300", `#${i}/10`, "Sandbox dispatch brawlstars://shop (simulated).");
+              await sleepAbortable(probeMs, signal);
+
+              const outcome = pickOutcome(profileKey, i);
+              const jitter = Math.floor(Math.random() * 55);
+              const latency = outcome.latency + jitter;
+              stats.SIMULATED += 1;
+
+              if (outcome.badge === "COOLDOWN") {
+                setStatusPill("COOLDOWN");
+                updateSlot(i, {
+                  badge: "COOLDOWN",
+                  badgeClass: "bg-rose-500 text-white",
+                  progress: 100,
+                  code: outcome.code,
+                  latency,
+                  active: false
+                });
+              } else {
+                setStatusPill("RUNNING");
+                updateSlot(i, {
+                  badge: "DONE",
+                  badgeClass: "bg-emerald-400 text-[#0b132b]",
+                  progress: 100,
+                  code: outcome.code,
+                  latency,
+                  active: false
+                });
+              }
+              appendLog(outcome.tone, outcome.code, `Slot #${i} finished in ${latency}ms.`);
             }
 
             completed = i;
             updateOverall(completed);
-            appendLog(outcome.tone, outcome.code, `Slot #${i} finished in ${latency}ms.`);
 
             if (i < TOTAL_CYCLES) {
               const waitMs = Math.max(120, intervalMs - probeMs);
@@ -749,14 +856,18 @@
           }
 
           setStatusPill("COMPLETE");
-          appendLog("text-emerald-300", "COMPLETE", "All 10 sandbox cycles finished.");
-          showSummary("ok", "10 次沙盒迴圈已完成，全程未觸發外部協議跳轉。", "10/10 DONE");
+          const summaryDetail = useRealDispatch
+            ? `10 次真實協定派發嘗試完成（DISPATCHED: ${stats.DISPATCHED}, TIMEOUT: ${stats.TIMEOUT}, BLOCKED: ${stats.BLOCKED}）。`
+            : "10 次沙盒迴圈已完成（模擬模式）。";
+          appendLog("text-emerald-300", "COMPLETE", summaryDetail);
+          showSummary("ok", summaryDetail, "10/10 DONE");
         } catch (err) {
           if (err && err.name === "AbortError") {
             for (let i = completed + 1; i <= TOTAL_CYCLES; i++) {
+              stats.ABORTED += 1;
               updateSlot(i, {
-                badge: "PENDING",
-                badgeClass: "bg-slate-700 text-slate-300",
+                badge: "ABORTED",
+                badgeClass: "bg-slate-700 text-rose-200",
                 progress: 0,
                 code: "ABORTED",
                 latency: 0,
@@ -764,11 +875,12 @@
               });
             }
             setStatusPill("IDLE");
-            appendLog("text-rose-300", "ABORTED", `Loop stopped by user at cycle ${completed}/${TOTAL_CYCLES}.`);
-            showSummary("abort", `已中止迴圈（完成 ${completed} / ${TOTAL_CYCLES} 次）。`, "ABORTED");
+            const abortMsg = `Emergency stop at cycle ${completed}/${TOTAL_CYCLES} (remaining ${TOTAL_CYCLES - completed} marked ABORTED).`;
+            appendLog("text-rose-300", "ABORTED", abortMsg);
+            showSummary("abort", `已緊急停止（完成 ${completed} / ${TOTAL_CYCLES}，剩餘標記 ABORTED）。`, "ABORTED");
           } else {
             setStatusPill("IDLE");
-            appendLog("text-rose-400", "ERROR", err?.message || "Unexpected sandbox error.");
+            appendLog("text-rose-400", "ERROR", err?.message || "Unexpected loop error.");
           }
         } finally {
           isRunning = false;
@@ -784,7 +896,7 @@
         summaryBanner.classList.add("hidden");
         setStatusPill("IDLE");
         logConsole.innerHTML = "";
-        appendLog("text-sky-300", "READY", "Sandbox reset. Click START 10x LOOP to run 10 simulated cycles.");
+        appendLog("text-sky-300", "READY", "Sandbox reset. Toggle Real Protocol Dispatch if you want 10x brawlstars://shop attempts.");
       }
 
       // Event bindings
@@ -800,24 +912,15 @@
         profileDesc.textContent = meta.desc;
       });
 
-      enableProbeToggle.addEventListener("change", () => {
-        singleProbeBtn.disabled = isRunning || !enableProbeToggle.checked;
-      });
-
-      // Explicit single (1x) real URI probe — strictly outside the 10x loop
-      singleProbeBtn.addEventListener("click", () => {
-        if (isRunning || !enableProbeToggle.checked) return;
-        appendLog("text-amber-300", "PROBE-1X", "Explicit single probe triggered for brawlstars://shop (outside 10x loop).");
-        try {
-          const anchor = document.createElement("a");
-          anchor.href = "brawlstars://shop";
-          anchor.rel = "noopener noreferrer";
-          document.body.appendChild(anchor);
-          anchor.click();
-          anchor.remove();
-        } catch (e) {
-          appendLog("text-rose-300", "PROBE-ERR", e?.message || "Protocol dispatch blocked.");
-        }
+      realDispatchToggle.addEventListener("change", () => {
+        syncDispatchModeBadge();
+        appendLog(
+          "text-amber-300",
+          "MODE",
+          realDispatchToggle.checked
+            ? "Enabled Real Protocol Dispatch inside 10x loop (browser/OS may block or throttle repeat attempts)."
+            : "Switched 10x loop back to Sandbox simulation mode."
+        );
       });
 
       copyLogBtn.addEventListener("click", () => {
@@ -844,8 +947,9 @@
       // Initial render
       buildSlots();
       updateOverall(0);
+      syncDispatchModeBadge();
       setStatusPill("IDLE");
-      appendLog("text-sky-300", "READY", "Sandbox initialized. Click START 10x LOOP to simulate 10 cycles.");
+      appendLog("text-sky-300", "READY", "Sandbox initialized. Click START 10x LOOP to run 10 cycles.");
     })();
   </script>
 </body>
