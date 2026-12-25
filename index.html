@@ -1,1 +1,27 @@
-<button style="color: red;font-size: 50px;"><a style="color:red" href="brawlstars://backButton?state=hide">Open News</a></button>
+<button id="startBtn">Start Loop</button>
+<button id="stopBtn">Stop</button>
+<pre id="log"></pre>
+<script>
+  let timer = null, count = 0;
+  const maxAttempts = 5, intervalMs = 800;
+  const log = (msg) => { document.getElementById("log").textContent += msg + "\n"; };
+
+  document.getElementById("startBtn").onclick = () => {
+    if (timer) return;
+    count = 0;
+    log("State: firing (sandbox)");
+    timer = setInterval(() => {
+      count++;
+      log(`#${count} brawlstars://shop -> simulated_cooldown`);
+      if (count >= maxAttempts) {
+        clearInterval(timer); timer = null;
+        log("State: tripped (maxAttempts reached)");
+      }
+    }, intervalMs);
+  };
+
+  document.getElementById("stopBtn").onclick = () => {
+    clearInterval(timer); timer = null;
+    log("State: idle (stopped)");
+  };
+</script>
