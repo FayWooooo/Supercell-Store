@@ -1,368 +1,3 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BRAWL LOOP SANDBOX — 10x Shop Simulator</title>
-
-  <!-- Tailwind CSS CDN for responsive layout utilities -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Inter + Chakra Petch for bold arcade HUD display -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet"
-  />
-
-  <!-- Font Awesome 6.5.1 Icons (no emojis used in UI) -->
-  <link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-  />
-
-  <style>
-    :root {
-      --ink: #0b132b;
-      --royal-dark: #0d285c;
-      --royal-mid: #16439a;
-      --royal-light: #2563eb;
-      --gold: #ffd426;
-      --amber: #ff9e00;
-      --mint: #22e584;
-      --coral: #ff4d6d;
-      --cyan: #38bdf8;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      font-family: "Inter", system-ui, -apple-system, sans-serif;
-      color: #f8fafc;
-      background-color: var(--royal-dark);
-      overflow-x: hidden;
-      /* Brawl-inspired royal blue gradient + diagonal stripes + halftone dot layer */
-      background-image:
-        radial-gradient(rgba(255, 212, 38, 0.14) 1.25px, transparent 1.25px),
-        repeating-linear-gradient(
-          -35deg,
-          rgba(255, 255, 255, 0.03) 0px,
-          rgba(255, 255, 255, 0.03) 14px,
-          rgba(11, 19, 43, 0.18) 14px,
-          rgba(11, 19, 43, 0.18) 28px
-        ),
-        linear-gradient(160deg, #1b4fb8 0%, #0d285c 52%, #071533 100%);
-      background-size: 22px 22px, auto, cover;
-      min-height: 100vh;
-    }
-
-    .font-brawl {
-      font-family: "Chakra Petch", "Inter", sans-serif;
-      letter-spacing: 0.03em;
-    }
-
-    /* Crisp dark ink comic/game outline */
-    .brawl-panel {
-      background: linear-gradient(180deg, rgba(22, 67, 154, 0.88) 0%, rgba(13, 40, 92, 0.94) 100%);
-      border: 3px solid var(--ink);
-      border-radius: 18px;
-      box-shadow: 0 7px 0 var(--ink), 0 18px 34px rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(10px);
-    }
-
-    .brawl-glass {
-      background: rgba(7, 21, 51, 0.62);
-      border: 2px solid rgba(255, 255, 255, 0.16);
-      border-radius: 14px;
-      backdrop-filter: blur(8px);
-    }
-
-    .skew-badge {
-      transform: skewX(-10deg);
-      border: 2px solid var(--ink);
-      box-shadow: 0 3px 0 var(--ink);
-    }
-
-    .skew-badge > span,
-    .skew-badge > i {
-      transform: skewX(10deg);
-    }
-
-    /* Chunky 3D-extruded buttons */
-    .btn-brawl {
-      border: 3px solid var(--ink);
-      border-radius: 16px;
-      font-family: "Chakra Petch", sans-serif;
-      font-weight: 700;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.15s ease;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .btn-brawl:hover:not(:disabled) {
-      filter: brightness(1.06);
-    }
-
-    .btn-brawl:active:not(:disabled) {
-      transform: translateY(5px);
-    }
-
-    .btn-brawl:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .btn-gold {
-      background: linear-gradient(180deg, #ffe66d 0%, var(--gold) 48%, var(--amber) 100%);
-      color: var(--ink);
-      box-shadow: 0 7px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.65);
-    }
-
-    .btn-gold:active:not(:disabled) {
-      box-shadow: 0 2px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.5);
-    }
-
-    .btn-abort {
-      background: linear-gradient(180deg, #ff758f 0%, var(--coral) 55%, #c9184a 100%);
-      color: #ffffff;
-      box-shadow: 0 7px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.35);
-    }
-
-    .btn-abort:active:not(:disabled) {
-      box-shadow: 0 2px 0 var(--ink);
-    }
-
-    .btn-blue {
-      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
-      color: #ffffff;
-      box-shadow: 0 4px 0 var(--ink);
-    }
-
-    .btn-blue:active:not(:disabled) {
-      box-shadow: 0 1px 0 var(--ink);
-    }
-
-    /* Animated striped bar */
-    .progress-stripes {
-      background-image: repeating-linear-gradient(
-        -45deg,
-        rgba(255, 255, 255, 0.25) 0px,
-        rgba(255, 255, 255, 0.25) 10px,
-        transparent 10px,
-        transparent 20px
-      );
-      background-size: 28px 28px;
-      animation: stripeMove 0.9s linear infinite;
-    }
-
-    @keyframes stripeMove {
-      0% { background-position: 0 0; }
-      100% { background-position: 28px 0; }
-    }
-
-    @keyframes pulseSlot {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 38, 0.7); }
-      50% { box-shadow: 0 0 0 8px rgba(255, 212, 38, 0); }
-    }
-
-    .slot-active {
-      border-color: var(--gold) !important;
-      animation: pulseSlot 1.1s infinite;
-    }
-
-    /* Custom range slider */
-    input[type="range"].brawl-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 14px;
-      border-radius: 999px;
-      background: #071533;
-      border: 2px solid var(--ink);
-      outline: none;
-    }
-
-    input[type="range"].brawl-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      background: linear-gradient(180deg, #ffe66d, var(--amber));
-      border: 3px solid var(--ink);
-      box-shadow: 0 3px 0 var(--ink);
-      cursor: pointer;
-    }
-
-    /* Scrollbar for telemetry log */
-    .log-scroll::-webkit-scrollbar {
-      width: 8px;
-    }
-    .log-scroll::-webkit-scrollbar-track {
-      background: rgba(7, 21, 51, 0.6);
-      border-radius: 8px;
-    }
-    .log-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255, 212, 38, 0.45);
-      border-radius: 8px;
-    }
-  </style>
-</head>
-<body class="p-3 sm:p-5 md:p-7">
-  <div class="max-w-6xl mx-auto space-y-5">
-
-    <!-- TOP HUD BAR -->
-    <header class="brawl-panel px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-10 h-10 rounded-xl bg-amber-400 border-[3px] border-[#0b132b] shadow-[0_3px_0_#0b132b] flex items-center justify-center text-[#0b132b] text-lg">
-            <i class="fa-solid fa-bolt"></i>
-          </div>
-          <h1 class="font-brawl text-xl sm:text-2xl md:text-3xl font-bold tracking-wide text-white drop-shadow-[0_3px_0_#0b132b]">
-            BRAWL LOOP SANDBOX
-          </h1>
-        </div>
-        <div class="skew-badge bg-amber-400 text-[#0b132b] px-3 py-1 text-xs font-brawl font-bold uppercase flex items-center gap-1.5">
-          <i class="fa-solid fa-repeat"></i>
-          <span>10x SHOP SIMULATOR</span>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2.5 sm:gap-3">
-        <div
-          id="statusPill"
-          class="skew-badge bg-slate-800 text-slate-100 px-3.5 py-1.5 text-xs sm:text-sm font-brawl font-bold uppercase flex items-center gap-2"
-        >
-          <i id="statusIcon" class="fa-solid fa-circle-pause text-amber-300"></i>
-          <span id="statusText">IDLE</span>
-        </div>
-
-        <button
-          id="resetBtn"
-          type="button"
-          class="btn-brawl btn-blue px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5"
-          title="重置所有槽位與遙測紀錄"
-        >
-          <i class="fa-solid fa-rotate-left"></i>
-          <span>Reset</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- MAIN STAGE -->
-    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-      <!-- LEFT / PRIMARY COLUMN (7 cols) -->
-      <section class="lg:col-span-7 space-y-5">
-
-        <!-- 1. HERO LAUNCH CARD -->
-        <div class="brawl-panel p-4 sm:p-6 space-y-4">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="space-y-1">
-              <div class="text-xs font-brawl uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                <i class="fa-solid fa-link"></i>
-                <span>Target Deep-Link URI</span>
-              </div>
-              <div class="font-mono text-base sm:text-xl font-bold text-white bg-[#071533] border-2 border-[#0b132b] rounded-xl px-3.5 py-2 inline-flex items-center gap-2.5 shadow-inner">
-                <i class="fa-solid fa-store text-amber-400"></i>
-                <span>brawlstars://shop</span>
-              </div>
-            </div>
-
-            <div class="text-right">
-              <div class="text-xs font-brawl uppercase text-sky-200">Overall Progress</div>
-              <div id="overallPercent" class="font-brawl text-2xl sm:text-3xl font-bold text-amber-300">0%</div>
-            </div>
-          </div>
-
-          <!-- Overall Progress Bar -->
-          <div class="w-full h-5 rounded-full bg-[#071533] border-[3px] border-[#0b132b] overflow-hidden p-0.5">
-            <div
-              id="overallBar"
-              class="h-full w-0 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 progress-stripes transition-all duration-200"
-            ></div>
-          </div>
-
-          <!-- Sandbox Policy Note + Optional Single Probe Toggle -->
-          <div class="brawl-glass p-3.5 text-xs sm:text-sm text-sky-100 space-y-3">
-            <div class="flex items-start gap-2.5">
-          <!-- Sandbox Policy Note + Real Dispatch Mode Toggle for 10x Loop -->
-          <div class="brawl-glass p-3.5 text-xs sm:text-sm text-sky-100 space-y-3">
-            <div class="flex items-start gap-2.5">
-              <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 text-base shrink-0"></i>
-              <p class="leading-relaxed">
-                <strong class="text-white">瀏覽器／作業系統限制提示：</strong>在第一次使用者手勢之後，多數瀏覽器與 OS 會對非同步迴圈中的重複自訂協定（<code class="text-amber-200">brawlstars://shop</code>）派發進行<strong>攔截、節流、逾時或忽略</strong>，且未註冊協定時不會跳轉。
-              </p>
-            </div>
-
-            <div class="pt-2 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
-              <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-white">
-                <input
-                  id="realDispatchToggle"
-                  type="checkbox"
-                  class="w-4 h-4 accent-amber-400 rounded cursor-pointer"
-                />
-                <span>Real Protocol Dispatch in 10x Loop (<code class="text-amber-200">brawlstars://shop</code>)</span>
-              </label>
-
-              <span
-                id="dispatchModeBadge"
-                class="font-brawl text-[11px] uppercase px-2.5 py-1 rounded bg-slate-700 text-amber-200 border border-[#0b132b]"
-              >
-                MODE: SANDBOX
-              </span>
-            </div>
-          </div>
-
-          <!-- 2. BIG CHUNKY START / ABORT CTA -->
-          <button
-            id="loopActionBtn"
-            type="button"
-            class="btn-brawl btn-gold w-full py-4 sm:py-5 text-xl sm:text-2xl flex items-center justify-center gap-3"
-          >
-            <i id="loopActionIcon" class="fa-solid fa-play"></i>
-            <span id="loopActionText">START 10x LOOP</span>
-          </button>
-
-          <!-- Summary Banner (shown on completion / abort) -->
-          <div
-            id="summaryBanner"
-            class="hidden rounded-xl border-[3px] border-[#0b132b] p-3.5 text-sm font-medium flex items-center justify-between gap-3"
-          >
-            <div class="flex items-center gap-2.5">
-              <i id="summaryIcon" class="fa-solid fa-flag-checkered text-lg"></i>
-              <span id="summaryText"></span>
-            </div>
-            <span id="summaryBadge" class="font-brawl text-xs uppercase px-2.5 py-1 rounded bg-[#0b132b]/40"></span>
-          </div>
-        </div>
-
-        <!-- 3. 10-SLOT VISUAL CYCLE TRACK -->
-        <div class="brawl-panel p-4 sm:p-5 space-y-3.5">
-          <div class="flex items-center justify-between">
-            <h2 class="font-brawl text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-              <i class="fa-solid fa-layer-group text-amber-400"></i>
-              <span>10-Slot Cycle Track</span>
-            </h2>
-            <span id="cycleCounter" class="font-mono text-xs sm:text-sm text-amber-200 font-semibold">
-              Cycle 0 / 10
-            </span>
-          </div>
-
-          <div id="slotGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
-            <!-- Populated dynamically by JS (Slot #1 to #10) -->
-          </div>
-        </div>
-      </section>
-
-      <!-- RIGHT / CONTROLS & TELEMETRY COLUMN (5 cols) -->
-      <section class="lg:col-span-5 space-y-5">
 
         <!-- 4. CONTROLS PANEL -->
         <div class="brawl-panel p-4 sm:p-5 space-y-4">
@@ -478,6 +113,14 @@
 
       const realDispatchToggle = document.getElementById("realDispatchToggle");
       const dispatchModeBadge = document.getElementById("dispatchModeBadge");
+      const uriRouteSelect = document.getElementById("uriRouteSelect");
+      const targetUriDisplay = document.getElementById("targetUriDisplay");
+      const probeOnceBtn = document.getElementById("probeOnceBtn");
+      const mockBridgeBtn = document.getElementById("mockBridgeBtn");
+
+      function getSelectedUri() {
+        return uriRouteSelect?.value || "brawlstars://shop";
+      }
 
       const summaryBanner = document.getElementById("summaryBanner");
       const summaryIcon = document.getElementById("summaryIcon");
@@ -775,7 +418,7 @@
         appendLog(
           "text-amber-300",
           useRealDispatch ? "REAL-10X" : "SANDBOX",
-          `Starting 10x brawlstars://shop loop (mode=${useRealDispatch ? "real-dispatch" : "sandbox"}, interval=${intervalMs}ms, profile=${profileKey}).`
+          `Starting 10x ${getSelectedUri()} loop (mode=${useRealDispatch ? "real-dispatch" : "sandbox"}, interval=${intervalMs}ms, profile=${profileKey}).`
         );
 
         let completed = 0;
@@ -794,8 +437,8 @@
             const probeMs = Math.min(280, Math.max(120, Math.round(intervalMs * 0.45)));
 
             if (useRealDispatch) {
-              appendLog("text-sky-300", `#${i}/10`, "Attempting real protocol dispatch brawlstars://shop...");
-              const result = await dispatchProtocolAttempt("brawlstars://shop", probeMs, signal);
+              appendLog("text-sky-300", `#${i}/10`, `Attempting real protocol dispatch ${getSelectedUri()}...`);
+              const result = await dispatchProtocolAttempt(getSelectedUri(), probeMs, signal);
               stats[result.status] = (stats[result.status] || 0) + 1;
 
               if (result.status === "BLOCKED" || result.status === "TIMEOUT") {
@@ -814,7 +457,7 @@
               });
               appendLog(result.tone, result.status, `Slot #${i} (${result.latency}ms): ${result.detail}`);
             } else {
-              appendLog("text-sky-300", `#${i}/10`, "Sandbox dispatch brawlstars://shop (simulated).");
+              appendLog("text-sky-300", `#${i}/10`, `Sandbox dispatch ${getSelectedUri()} (simulated).`);
               await sleepAbortable(probeMs, signal);
 
               const outcome = pickOutcome(profileKey, i);
@@ -899,9 +542,82 @@
         appendLog("text-sky-300", "READY", "Sandbox reset. Toggle Real Protocol Dispatch if you want 10x brawlstars://shop attempts.");
       }
 
+      function triggerSingleProbeWithFallback() {
+        const uri = getSelectedUri();
+        const fallbackUrl = "https://store.supercell.com/";
+        let launched = false;
+        let settled = false;
+
+        appendLog("text-amber-300", "PROBE-1X", `Single probe with foreground fallback -> ${uri}`);
+
+        const cleanup = () => {
+          window.clearTimeout(timerId);
+          document.removeEventListener("visibilitychange", onBg);
+          window.removeEventListener("pagehide", onBg);
+          window.removeEventListener("blur", onBlur);
+        };
+
+        const onBg = () => {
+          if (document.hidden || document.visibilityState === "hidden") {
+            launched = true;
+            settled = true;
+            cleanup();
+            appendLog("text-emerald-300", "LAUNCHED", `Page moved to background for ${uri}.`);
+          }
+        };
+
+        const onBlur = () => {
+          window.setTimeout(() => {
+            if (document.hidden && !settled) {
+              launched = true;
+              settled = true;
+              cleanup();
+              appendLog("text-emerald-300", "LAUNCHED", `Blur + hidden confirmed for ${uri}.`);
+            }
+          }, 250);
+        };
+
+        document.addEventListener("visibilitychange", onBg);
+        window.addEventListener("pagehide", onBg);
+        window.addEventListener("blur", onBlur);
+
+        const timerId = window.setTimeout(() => {
+          cleanup();
+          if (!launched && !settled) {
+            settled = true;
+            appendLog("text-amber-300", "FALLBACK", `No background switch within 1600ms; showing fallback (${fallbackUrl}).`);
+            showSummary("abort", `未偵測到遊戲喚起（${uri}），可改用備援連結：${fallbackUrl}`, "FALLBACK");
+          }
+        }, 1600);
+
+        window.location.href = uri;
+      }
+
+      function installMockBridgeAndTestClose() {
+        window.bridge = {
+          playSound: async (name) => {
+            appendLog("text-sky-300", "BRIDGE", `mock playSound("${name}")`);
+          },
+          goBack: () => {
+            appendLog("text-sky-300", "BRIDGE", "mock goBack() invoked");
+          },
+          close: () => {
+            appendLog("text-emerald-300", "BRIDGE", "mock close() invoked (no auto-destroy in sandbox)");
+          }
+        };
+        appendLog("text-amber-300", "MOCK", "Installed window.bridge mock; invoking close()...");
+        window.bridge.playSound("CloseButton").finally(() => window.bridge.close());
+      }
+
       // Event bindings
       loopActionBtn.addEventListener("click", runTenCycleLoop);
       resetBtn.addEventListener("click", resetAll);
+      probeOnceBtn?.addEventListener("click", triggerSingleProbeWithFallback);
+      mockBridgeBtn?.addEventListener("click", installMockBridgeAndTestClose);
+      uriRouteSelect?.addEventListener("change", () => {
+        if (targetUriDisplay) targetUriDisplay.textContent = getSelectedUri();
+        appendLog("text-sky-300", "URI", `Target URI switched to ${getSelectedUri()}`);
+      });
 
       intervalSlider.addEventListener("input", () => {
         intervalReadout.textContent = `${intervalSlider.value} ms`;
@@ -923,16 +639,26 @@
         );
       });
 
-      copyLogBtn.addEventListener("click", () => {
+      copyLogBtn.addEventListener("click", async () => {
         const text = logConsole.innerText || "";
+        const markCopied = () => {
+          copyLogLabel.textContent = "Copied";
+          setTimeout(() => { copyLogLabel.textContent = "Copy"; }, 1200);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            markCopied();
+            return;
+          } catch (_) {}
+        }
         const ta = document.createElement("textarea");
         ta.value = text;
         document.body.appendChild(ta);
         ta.select();
         try {
           document.execCommand("copy");
-          copyLogLabel.textContent = "Copied";
-          setTimeout(() => { copyLogLabel.textContent = "Copy"; }, 1200);
+          markCopied();
         } catch (_) {
           copyLogLabel.textContent = "Failed";
         }
