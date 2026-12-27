@@ -1,568 +1,135 @@
-
-        <!-- 4. CONTROLS PANEL -->
-        <div class="brawl-panel p-4 sm:p-5 space-y-4">
-          <h2 class="font-brawl text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-400"></i>
-            <span>Simulation Controls</span>
-          </h2>
-
-          <!-- Interval Slider -->
-          <div class="brawl-glass p-3.5 space-y-2">
-            <div class="flex items-center justify-between text-sm">
-              <label for="intervalSlider" class="font-semibold text-sky-100 flex items-center gap-1.5">
-                <i class="fa-solid fa-gauge-high text-amber-300"></i>
-                <span>Cycle Interval</span>
-              </label>
-              <span id="intervalReadout" class="font-mono font-bold text-amber-300">650 ms</span>
-            </div>
-            <input
-              id="intervalSlider"
-              type="range"
-              min="250"
-              max="1500"
-              step="50"
-              value="650"
-              class="brawl-slider"
-            />
-            <div class="flex justify-between text-[11px] font-mono text-sky-300/80">
-              <span>250ms</span>
-              <span>875ms</span>
-              <span>1500ms</span>
-            </div>
-          </div>
-
-          <!-- Response Profile Selector -->
-          <div class="brawl-glass p-3.5 space-y-2">
-            <label for="profileSelect" class="block text-sm font-semibold text-sky-100 flex items-center gap-1.5">
-              <i class="fa-solid fa-server text-amber-300"></i>
-              <span>Simulated Response Profile</span>
-            </label>
-            <select
-              id="profileSelect"
-              class="w-full rounded-xl bg-[#071533] text-white border-2 border-[#0b132b] px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-amber-400"
-            >
-              <option value="guard">Realistic Guard (429/Fallback)</option>
-              <option value="bridge">Bridge Auth Required</option>
-              <option value="mock">Local Mock OK</option>
-            </select>
-            <p id="profileDesc" class="text-xs text-sky-200/85 leading-relaxed">
-              模擬邊緣守衛與速率限制：前幾次可能回傳 200/Fallback，高頻連續觸發後觸發 429 冷卻。
-            </p>
-          </div>
-        </div>
-
-        <!-- 5. LIVE TELEMETRY LOG CONSOLE -->
-        <div class="brawl-panel p-4 sm:p-5 flex flex-col h-[410px] sm:h-[460px]">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="font-brawl text-lg font-bold text-white flex items-center gap-2">
-              <i class="fa-solid fa-terminal text-emerald-400"></i>
-              <span>Live Telemetry Log</span>
-            </h2>
-
-            <div class="flex items-center gap-2">
-              <button
-                id="copyLogBtn"
-                type="button"
-                class="btn-brawl btn-blue px-2.5 py-1.5 text-xs flex items-center gap-1"
-                title="複製紀錄"
-              >
-                <i class="fa-solid fa-copy"></i>
-                <span id="copyLogLabel">Copy</span>
-              </button>
-              <button
-                id="clearLogBtn"
-                type="button"
-                class="btn-brawl btn-blue px-2.5 py-1.5 text-xs flex items-center gap-1"
-                title="清除紀錄"
-              >
-                <i class="fa-solid fa-trash-can"></i>
-                <span>Clear</span>
-              </button>
-            </div>
-          </div>
-
-          <div
-            id="logConsole"
-            class="log-scroll flex-1 overflow-y-auto rounded-xl bg-[#050e24] border-2 border-[#0b132b] p-3 font-mono text-xs space-y-1.5"
-          ></div>
-        </div>
-      </section>
-    </main>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brawl Quick Launch & Close</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Inter:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --ink: #0b132b;
+      --gold: #ffd426;
+      --amber: #ff9e00;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: "Inter", system-ui, sans-serif;
+      color: #f8fafc;
+      background:
+        radial-gradient(rgba(255, 212, 38, 0.14) 1.25px, transparent 1.25px),
+        linear-gradient(160deg, #1b4fb8 0%, #0d285c 55%, #071533 100%);
+      background-size: 22px 22px, cover;
+    }
+    .brawl-card {
+      width: min(440px, 100%);
+      padding: 22px;
+      border-radius: 18px;
+      border: 3px solid var(--ink);
+      background: linear-gradient(180deg, rgba(22, 67, 154, 0.92), rgba(13, 40, 92, 0.96));
+      box-shadow: 0 7px 0 var(--ink), 0 18px 34px rgba(0, 0, 0, 0.35);
+      display: grid;
+      gap: 14px;
+    }
+    .brawl-btn {
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 16px;
+      border: 3px solid var(--ink);
+      font-family: "Chakra Petch", sans-serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: linear-gradient(180deg, #ffe66d 0%, var(--gold) 50%, var(--amber) 100%);
+      box-shadow: 0 7px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.09s ease, box-shadow 0.09s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .brawl-btn:active {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+    .status {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      background: rgba(7, 21, 51, 0.68);
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+    .status a {
+      color: #ffd426;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="brawl-card">
+    <button
+      id="launchAndCloseBtn"
+      type="button"
+      class="brawl-btn"
+      data-scheme="brawlstars://"
+      data-fallback="https://store.supercell.com/"
+      data-close-delay="180"
+    >
+      <i class="fa-solid fa-bolt"></i>
+      <span>Launch &amp; Close</span>
+    </button>
+    <p id="statusBox" class="status" role="status">
+      待命中：點擊後會喚起 brawlstars:// 並呼叫 window.bridge.close?.()。
+    </p>
   </div>
 
   <script>
     (() => {
       "use strict";
 
-      const TOTAL_CYCLES = 10;
+      const btn = document.getElementById("launchAndCloseBtn");
+      const statusBox = document.getElementById("statusBox");
 
-      // DOM references
-      const statusPill = document.getElementById("statusPill");
-      const statusIcon = document.getElementById("statusIcon");
-      const statusText = document.getElementById("statusText");
-      const resetBtn = document.getElementById("resetBtn");
-
-      const overallPercent = document.getElementById("overallPercent");
-      const overallBar = document.getElementById("overallBar");
-      const cycleCounter = document.getElementById("cycleCounter");
-      const slotGrid = document.getElementById("slotGrid");
-
-      const loopActionBtn = document.getElementById("loopActionBtn");
-      const loopActionIcon = document.getElementById("loopActionIcon");
-      const loopActionText = document.getElementById("loopActionText");
-
-      const realDispatchToggle = document.getElementById("realDispatchToggle");
-      const dispatchModeBadge = document.getElementById("dispatchModeBadge");
-      const uriRouteSelect = document.getElementById("uriRouteSelect");
-      const targetUriDisplay = document.getElementById("targetUriDisplay");
-      const probeOnceBtn = document.getElementById("probeOnceBtn");
-      const mockBridgeBtn = document.getElementById("mockBridgeBtn");
-
-      function getSelectedUri() {
-        return uriRouteSelect?.value || "brawlstars://shop";
+      function setStatus(html) {
+        statusBox.innerHTML = html;
       }
 
-      const summaryBanner = document.getElementById("summaryBanner");
-      const summaryIcon = document.getElementById("summaryIcon");
-      const summaryText = document.getElementById("summaryText");
-      const summaryBadge = document.getElementById("summaryBadge");
+      async function launchGameAndCloseWebView() {
+        const schemeUrl = btn.dataset.scheme || "brawlstars://";
+        const fallbackUrl = btn.dataset.fallback || "https://store.supercell.com/";
+        const closeDelay = Number(btn.dataset.closeDelay) || 180;
 
-      const intervalSlider = document.getElementById("intervalSlider");
-      const intervalReadout = document.getElementById("intervalReadout");
-      const profileSelect = document.getElementById("profileSelect");
-      const profileDesc = document.getElementById("profileDesc");
-
-      const logConsole = document.getElementById("logConsole");
-      const copyLogBtn = document.getElementById("copyLogBtn");
-      const copyLogLabel = document.getElementById("copyLogLabel");
-      const clearLogBtn = document.getElementById("clearLogBtn");
-
-      // Simulation state
-      let isRunning = false;
-      let abortController = null;
-      let completedCount = 0;
-
-      const PROFILE_META = {
-        guard: {
-          desc: "模擬邊緣守衛與速率限制：前幾次可能回傳 200/Fallback，高頻連續觸發後觸發 429 冷卻。",
-          outcomes: [
-            { code: "200 OK", badge: "DONE", tone: "text-emerald-300", latency: 110 },
-            { code: "302 FALLBACK", badge: "DONE", tone: "text-sky-300", latency: 145 },
-            { code: "429 RATE_LIMIT", badge: "COOLDOWN", tone: "text-amber-300", latency: 210 },
-            { code: "429 GUARD_TRIP", badge: "COOLDOWN", tone: "text-rose-300", latency: 185 }
-          ]
-        },
-        bridge: {
-          desc: "模擬原生 Bridge 驗證：每次派發皆需 JWT + window.bridge 交握，未通過則回傳 401/403。",
-          outcomes: [
-            { code: "401 BRIDGE_AUTH", badge: "COOLDOWN", tone: "text-amber-300", latency: 160 },
-            { code: "403 JWT_REQUIRED", badge: "COOLDOWN", tone: "text-rose-300", latency: 135 },
-            { code: "204 SHELL_ONLY", badge: "DONE", tone: "text-sky-300", latency: 120 }
-          ]
-        },
-        mock: {
-          desc: "純本機 Mock 模式：所有 10 個沙盒迴圈皆回傳 200 MOCK_OK，方便測試 UI 節奏。",
-          outcomes: [
-            { code: "200 MOCK_OK", badge: "DONE", tone: "text-emerald-300", latency: 65 }
-          ]
-        }
-      };
-
-      // Build 10 visual slots
-      function buildSlots() {
-        slotGrid.innerHTML = "";
-        for (let i = 1; i <= TOTAL_CYCLES; i++) {
-          const card = document.createElement("div");
-          card.id = `slot-${i}`;
-          card.className =
-            "brawl-glass p-2.5 border-2 border-[#0b132b] rounded-xl flex flex-col justify-between gap-2 transition-all";
-          card.innerHTML = `
-            <div class="flex items-center justify-between gap-1">
-              <span class="font-brawl text-xs font-bold text-white">#${i}</span>
-              <span id="slot-badge-${i}" class="text-[10px] font-brawl font-bold uppercase px-1.5 py-0.5 rounded bg-slate-700 text-slate-200">
-                PENDING
-              </span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-[#050e24] overflow-hidden border border-[#0b132b]">
-              <div id="slot-bar-${i}" class="h-full w-0 bg-amber-400 transition-all duration-150"></div>
-            </div>
-            <div class="flex items-center justify-between text-[10px] font-mono text-sky-200/80">
-              <span id="slot-code-${i}">--</span>
-              <span id="slot-lat-${i}">0ms</span>
-            </div>
-          `;
-          slotGrid.appendChild(card);
-        }
-      }
-
-      function setStatusPill(state) {
-        statusPill.className =
-          "skew-badge px-3.5 py-1.5 text-xs sm:text-sm font-brawl font-bold uppercase flex items-center gap-2";
-        if (state === "RUNNING") {
-          statusPill.classList.add("bg-amber-400", "text-[#0b132b]");
-          statusIcon.className = "fa-solid fa-spinner fa-spin text-[#0b132b]";
-        } else if (state === "COOLDOWN") {
-          statusPill.classList.add("bg-rose-500", "text-white");
-          statusIcon.className = "fa-solid fa-hourglass-half text-white";
-        } else if (state === "COMPLETE") {
-          statusPill.classList.add("bg-emerald-400", "text-[#0b132b]");
-          statusIcon.className = "fa-solid fa-circle-check text-[#0b132b]";
-        } else {
-          statusPill.classList.add("bg-slate-800", "text-slate-100");
-          statusIcon.className = "fa-solid fa-circle-pause text-amber-300";
-        }
-        statusText.textContent = state;
-      }
-
-      function setLoopButtonRunning(running) {
-        if (running) {
-          loopActionBtn.classList.remove("btn-gold");
-          loopActionBtn.classList.add("btn-abort");
-          loopActionIcon.className = "fa-solid fa-stop";
-          loopActionText.textContent = "ABORT 10x LOOP";
-        } else {
-          loopActionBtn.classList.remove("btn-abort");
-          loopActionBtn.classList.add("btn-gold");
-          loopActionIcon.className = "fa-solid fa-play";
-          loopActionText.textContent = "START 10x LOOP";
-        }
-        intervalSlider.disabled = running;
-        profileSelect.disabled = running;
-        resetBtn.disabled = running;
-        realDispatchToggle.disabled = running;
-      }
-
-      function syncDispatchModeBadge() {
-        if (realDispatchToggle.checked) {
-          dispatchModeBadge.textContent = "MODE: REAL 10x DISPATCH";
-          dispatchModeBadge.className =
-            "font-brawl text-[11px] uppercase px-2.5 py-1 rounded bg-amber-400 text-[#0b132b] border border-[#0b132b]";
-        } else {
-          dispatchModeBadge.textContent = "MODE: SANDBOX";
-          dispatchModeBadge.className =
-            "font-brawl text-[11px] uppercase px-2.5 py-1 rounded bg-slate-700 text-amber-200 border border-[#0b132b]";
-        }
-      }
-
-      function updateSlot(index, { badge, badgeClass, progress, code, latency, active }) {
-        const card = document.getElementById(`slot-${index}`);
-        const badgeEl = document.getElementById(`slot-badge-${index}`);
-        const barEl = document.getElementById(`slot-bar-${index}`);
-        const codeEl = document.getElementById(`slot-code-${index}`);
-        const latEl = document.getElementById(`slot-lat-${index}`);
-
-        if (!card) return;
-        card.classList.toggle("slot-active", Boolean(active));
-        badgeEl.textContent = badge;
-        badgeEl.className = `text-[10px] font-brawl font-bold uppercase px-1.5 py-0.5 rounded ${badgeClass}`;
-        barEl.style.width = `${progress}%`;
-        if (code !== undefined) codeEl.textContent = code;
-        if (latency !== undefined) latEl.textContent = `${latency}ms`;
-      }
-
-      function updateOverall(doneCount) {
-        completedCount = doneCount;
-        const pct = Math.round((doneCount / TOTAL_CYCLES) * 100);
-        overallPercent.textContent = `${pct}%`;
-        overallBar.style.width = `${pct}%`;
-        cycleCounter.textContent = `Cycle ${doneCount} / ${TOTAL_CYCLES}`;
-      }
-
-      function appendLog(levelTone, code, message) {
-        const now = new Date();
-        const ts = now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0");
-        const row = document.createElement("div");
-        row.className = "flex items-start gap-2 leading-snug";
-        row.innerHTML = `
-          <span class="text-slate-400 shrink-0">[${ts}]</span>
-          <span class="font-bold shrink-0 ${levelTone}">${code}</span>
-          <span class="text-slate-100 break-all">${message}</span>
-        `;
-        logConsole.appendChild(row);
-        logConsole.scrollTop = logConsole.scrollHeight;
-      }
-
-      function showSummary(kind, text, badge) {
-        summaryBanner.classList.remove("hidden", "bg-emerald-500/20", "text-emerald-200", "bg-rose-500/20", "text-rose-200");
-        if (kind === "ok") {
-          summaryBanner.classList.add("bg-emerald-500/20", "text-emerald-200");
-          summaryIcon.className = "fa-solid fa-circle-check text-emerald-300 text-lg";
-        } else {
-          summaryBanner.classList.add("bg-rose-500/20", "text-rose-200");
-          summaryIcon.className = "fa-solid fa-ban text-rose-300 text-lg";
-        }
-        summaryText.textContent = text;
-        summaryBadge.textContent = badge;
-      }
-
-      function sleepAbortable(ms, signal) {
-        return new Promise((resolve, reject) => {
-          if (signal.aborted) {
-            reject(new DOMException("Aborted", "AbortError"));
-            return;
-          }
-          const timer = setTimeout(() => {
-            signal.removeEventListener("abort", onAbort);
-            resolve();
-          }, ms);
-
-          function onAbort() {
-            clearTimeout(timer);
-            reject(new DOMException("Aborted", "AbortError"));
-          }
-          signal.addEventListener("abort", onAbort, { once: true });
-        });
-      }
-
-      function pickOutcome(profileKey, cycleIdx) {
-        const meta = PROFILE_META[profileKey] || PROFILE_META.guard;
-        if (profileKey === "mock") {
-          return meta.outcomes[0];
-        }
-        if (profileKey === "bridge") {
-          return meta.outcomes[(cycleIdx - 1) % meta.outcomes.length];
-        }
-        // Realistic guard escalates rate-limit/cooldown after early cycles
-        if (cycleIdx <= 2) return meta.outcomes[0];
-        if (cycleIdx <= 4) return meta.outcomes[1];
-        if (cycleIdx <= 7) return meta.outcomes[2];
-        return meta.outcomes[3];
-      }
-
-      // Attempt a single protocol dispatch inside the 10x loop and classify browser/OS response
-      async function dispatchProtocolAttempt(uri, timeoutMs, signal) {
-        const startedAt = performance.now();
-        let visibilityChanged = false;
-        let blurObserved = false;
-
-        const onVisibility = () => {
-          if (document.hidden) visibilityChanged = true;
-        };
-        const onBlur = () => {
-          blurObserved = true;
-        };
-
-        document.addEventListener("visibilitychange", onVisibility);
-        window.addEventListener("blur", onBlur);
-
-        try {
-          const anchor = document.createElement("a");
-          anchor.href = uri;
-          anchor.rel = "noopener noreferrer";
-          anchor.style.display = "none";
-          document.body.appendChild(anchor);
-          anchor.click();
-          anchor.remove();
-
-          await sleepAbortable(timeoutMs, signal);
-
-          const elapsed = Math.max(1, Math.round(performance.now() - startedAt));
-          if (visibilityChanged || blurObserved) {
-            return {
-              status: "DISPATCHED",
-              badge: "DISPATCHED",
-              badgeClass: "bg-emerald-400 text-[#0b132b]",
-              tone: "text-emerald-300",
-              latency: elapsed,
-              detail: "Window blur/visibility detected; OS handler may have invoked."
-            };
-          }
-          return {
-            status: "TIMEOUT",
-            badge: "TIMEOUT",
-            badgeClass: "bg-amber-400 text-[#0b132b]",
-            tone: "text-amber-300",
-            latency: elapsed,
-            detail: "No focus loss/handler ack before timeout (blocked, throttled, or unregistered)."
-          };
-        } catch (err) {
-          const elapsed = Math.max(1, Math.round(performance.now() - startedAt));
-          if (err && err.name === "AbortError") {
-            throw err;
-          }
-          return {
-            status: "BLOCKED",
-            badge: "BLOCKED",
-            badgeClass: "bg-rose-500 text-white",
-            tone: "text-rose-300",
-            latency: elapsed,
-            detail: err?.message || "Protocol dispatch blocked by browser/OS policy."
-          };
-        } finally {
-          document.removeEventListener("visibilitychange", onVisibility);
-          window.removeEventListener("blur", onBlur);
-        }
-      }
-
-      async function runTenCycleLoop() {
-        if (isRunning) {
-          abortController?.abort();
-          return;
-        }
-
-        isRunning = true;
-        abortController = new AbortController();
-        const { signal } = abortController;
-
-        summaryBanner.classList.add("hidden");
-        buildSlots();
-        updateOverall(0);
-        setLoopButtonRunning(true);
-        setStatusPill("RUNNING");
-
-        const intervalMs = Number(intervalSlider.value) || 650;
-        const profileKey = profileSelect.value;
-        const useRealDispatch = Boolean(realDispatchToggle.checked);
-        const stats = { DISPATCHED: 0, BLOCKED: 0, TIMEOUT: 0, ABORTED: 0, SIMULATED: 0 };
-
-        appendLog(
-          "text-amber-300",
-          useRealDispatch ? "REAL-10X" : "SANDBOX",
-          `Starting 10x ${getSelectedUri()} loop (mode=${useRealDispatch ? "real-dispatch" : "sandbox"}, interval=${intervalMs}ms, profile=${profileKey}).`
-        );
-
-        let completed = 0;
-
-        try {
-          for (let i = 1; i <= TOTAL_CYCLES; i++) {
-            updateSlot(i, {
-              badge: useRealDispatch ? "DISPATCH" : "PROBE",
-              badgeClass: "bg-amber-400 text-[#0b132b]",
-              progress: 45,
-              code: useRealDispatch ? "URI_TRY" : "DISPATCH",
-              latency: 0,
-              active: true
-            });
-
-            const probeMs = Math.min(280, Math.max(120, Math.round(intervalMs * 0.45)));
-
-            if (useRealDispatch) {
-              appendLog("text-sky-300", `#${i}/10`, `Attempting real protocol dispatch ${getSelectedUri()}...`);
-              const result = await dispatchProtocolAttempt(getSelectedUri(), probeMs, signal);
-              stats[result.status] = (stats[result.status] || 0) + 1;
-
-              if (result.status === "BLOCKED" || result.status === "TIMEOUT") {
-                setStatusPill("COOLDOWN");
-              } else {
-                setStatusPill("RUNNING");
-              }
-
-              updateSlot(i, {
-                badge: result.badge,
-                badgeClass: result.badgeClass,
-                progress: 100,
-                code: result.status,
-                latency: result.latency,
-                active: false
-              });
-              appendLog(result.tone, result.status, `Slot #${i} (${result.latency}ms): ${result.detail}`);
-            } else {
-              appendLog("text-sky-300", `#${i}/10`, `Sandbox dispatch ${getSelectedUri()} (simulated).`);
-              await sleepAbortable(probeMs, signal);
-
-              const outcome = pickOutcome(profileKey, i);
-              const jitter = Math.floor(Math.random() * 55);
-              const latency = outcome.latency + jitter;
-              stats.SIMULATED += 1;
-
-              if (outcome.badge === "COOLDOWN") {
-                setStatusPill("COOLDOWN");
-                updateSlot(i, {
-                  badge: "COOLDOWN",
-                  badgeClass: "bg-rose-500 text-white",
-                  progress: 100,
-                  code: outcome.code,
-                  latency,
-                  active: false
-                });
-              } else {
-                setStatusPill("RUNNING");
-                updateSlot(i, {
-                  badge: "DONE",
-                  badgeClass: "bg-emerald-400 text-[#0b132b]",
-                  progress: 100,
-                  code: outcome.code,
-                  latency,
-                  active: false
-                });
-              }
-              appendLog(outcome.tone, outcome.code, `Slot #${i} finished in ${latency}ms.`);
-            }
-
-            completed = i;
-            updateOverall(completed);
-
-            if (i < TOTAL_CYCLES) {
-              const waitMs = Math.max(120, intervalMs - probeMs);
-              await sleepAbortable(waitMs, signal);
-            }
-          }
-
-          setStatusPill("COMPLETE");
-          const summaryDetail = useRealDispatch
-            ? `10 次真實協定派發嘗試完成（DISPATCHED: ${stats.DISPATCHED}, TIMEOUT: ${stats.TIMEOUT}, BLOCKED: ${stats.BLOCKED}）。`
-            : "10 次沙盒迴圈已完成（模擬模式）。";
-          appendLog("text-emerald-300", "COMPLETE", summaryDetail);
-          showSummary("ok", summaryDetail, "10/10 DONE");
-        } catch (err) {
-          if (err && err.name === "AbortError") {
-            for (let i = completed + 1; i <= TOTAL_CYCLES; i++) {
-              stats.ABORTED += 1;
-              updateSlot(i, {
-                badge: "ABORTED",
-                badgeClass: "bg-slate-700 text-rose-200",
-                progress: 0,
-                code: "ABORTED",
-                latency: 0,
-                active: false
-              });
-            }
-            setStatusPill("IDLE");
-            const abortMsg = `Emergency stop at cycle ${completed}/${TOTAL_CYCLES} (remaining ${TOTAL_CYCLES - completed} marked ABORTED).`;
-            appendLog("text-rose-300", "ABORTED", abortMsg);
-            showSummary("abort", `已緊急停止（完成 ${completed} / ${TOTAL_CYCLES}，剩餘標記 ABORTED）。`, "ABORTED");
-          } else {
-            setStatusPill("IDLE");
-            appendLog("text-rose-400", "ERROR", err?.message || "Unexpected loop error.");
-          }
-        } finally {
-          isRunning = false;
-          abortController = null;
-          setLoopButtonRunning(false);
-        }
-      }
-
-      function resetAll() {
-        if (isRunning) return;
-        buildSlots();
-        updateOverall(0);
-        summaryBanner.classList.add("hidden");
-        setStatusPill("IDLE");
-        logConsole.innerHTML = "";
-        appendLog("text-sky-300", "READY", "Sandbox reset. Toggle Real Protocol Dispatch if you want 10x brawlstars://shop attempts.");
-      }
-
-      function triggerSingleProbeWithFallback() {
-        const uri = getSelectedUri();
-        const fallbackUrl = "https://store.supercell.com/";
         let launched = false;
         let settled = false;
-
-        appendLog("text-amber-300", "PROBE-1X", `Single probe with foreground fallback -> ${uri}`);
+        let timerId = null;
 
         const cleanup = () => {
-          window.clearTimeout(timerId);
-          document.removeEventListener("visibilitychange", onBg);
-          window.removeEventListener("pagehide", onBg);
+          if (timerId !== null) {
+            window.clearTimeout(timerId);
+            timerId = null;
+          }
+          document.removeEventListener("visibilitychange", onBackground);
+          window.removeEventListener("pagehide", onBackground);
           window.removeEventListener("blur", onBlur);
         };
 
-        const onBg = () => {
+        const onBackground = () => {
           if (document.hidden || document.visibilityState === "hidden") {
             launched = true;
             settled = true;
             cleanup();
-            appendLog("text-emerald-300", "LAUNCHED", `Page moved to background for ${uri}.`);
+            setStatus("已偵測到切出背景，正在喚起《荒野亂鬥》。");
           }
         };
 
@@ -572,110 +139,45 @@
               launched = true;
               settled = true;
               cleanup();
-              appendLog("text-emerald-300", "LAUNCHED", `Blur + hidden confirmed for ${uri}.`);
+              setStatus("已偵測到焦點切換，正在喚起《荒野亂鬥》。");
             }
           }, 250);
         };
 
-        document.addEventListener("visibilitychange", onBg);
-        window.addEventListener("pagehide", onBg);
+        document.addEventListener("visibilitychange", onBackground);
+        window.addEventListener("pagehide", onBackground);
         window.addEventListener("blur", onBlur);
 
-        const timerId = window.setTimeout(() => {
+        timerId = window.setTimeout(() => {
           cleanup();
           if (!launched && !settled) {
             settled = true;
-            appendLog("text-amber-300", "FALLBACK", `No background switch within 1600ms; showing fallback (${fallbackUrl}).`);
-            showSummary("abort", `未偵測到遊戲喚起（${uri}），可改用備援連結：${fallbackUrl}`, "FALLBACK");
+            setStatus(
+              `未偵測到遊戲啟動，可改用 <a href="${fallbackUrl}" target="_blank" rel="noopener noreferrer">備援頁面</a>。`
+            );
           }
         }, 1600);
 
-        window.location.href = uri;
-      }
-
-      function installMockBridgeAndTestClose() {
-        window.bridge = {
-          playSound: async (name) => {
-            appendLog("text-sky-300", "BRIDGE", `mock playSound("${name}")`);
-          },
-          goBack: () => {
-            appendLog("text-sky-300", "BRIDGE", "mock goBack() invoked");
-          },
-          close: () => {
-            appendLog("text-emerald-300", "BRIDGE", "mock close() invoked (no auto-destroy in sandbox)");
-          }
-        };
-        appendLog("text-amber-300", "MOCK", "Installed window.bridge mock; invoking close()...");
-        window.bridge.playSound("CloseButton").finally(() => window.bridge.close());
-      }
-
-      // Event bindings
-      loopActionBtn.addEventListener("click", runTenCycleLoop);
-      resetBtn.addEventListener("click", resetAll);
-      probeOnceBtn?.addEventListener("click", triggerSingleProbeWithFallback);
-      mockBridgeBtn?.addEventListener("click", installMockBridgeAndTestClose);
-      uriRouteSelect?.addEventListener("change", () => {
-        if (targetUriDisplay) targetUriDisplay.textContent = getSelectedUri();
-        appendLog("text-sky-300", "URI", `Target URI switched to ${getSelectedUri()}`);
-      });
-
-      intervalSlider.addEventListener("input", () => {
-        intervalReadout.textContent = `${intervalSlider.value} ms`;
-      });
-
-      profileSelect.addEventListener("change", () => {
-        const meta = PROFILE_META[profileSelect.value] || PROFILE_META.guard;
-        profileDesc.textContent = meta.desc;
-      });
-
-      realDispatchToggle.addEventListener("change", () => {
-        syncDispatchModeBadge();
-        appendLog(
-          "text-amber-300",
-          "MODE",
-          realDispatchToggle.checked
-            ? "Enabled Real Protocol Dispatch inside 10x loop (browser/OS may block or throttle repeat attempts)."
-            : "Switched 10x loop back to Sandbox simulation mode."
-        );
-      });
-
-      copyLogBtn.addEventListener("click", async () => {
-        const text = logConsole.innerText || "";
-        const markCopied = () => {
-          copyLogLabel.textContent = "Copied";
-          setTimeout(() => { copyLogLabel.textContent = "Copy"; }, 1200);
-        };
-        if (navigator.clipboard && window.isSecureContext) {
-          try {
-            await navigator.clipboard.writeText(text);
-            markCopied();
-            return;
-          } catch (_) {}
-        }
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
+        // 先喚起自訂協定，再給原生/容器短暫緩衝執行 window.bridge.close?.()
         try {
-          document.execCommand("copy");
-          markCopied();
-        } catch (_) {
-          copyLogLabel.textContent = "Failed";
+          window.location.href = schemeUrl;
+        } catch {
+          setStatus(`協定喚起失敗，請改用 <a href="${fallbackUrl}" target="_blank" rel="noopener noreferrer">備援頁面</a>。`);
         }
-        ta.remove();
-      });
 
-      clearLogBtn.addEventListener("click", () => {
-        logConsole.innerHTML = "";
-        appendLog("text-slate-400", "CLEAR", "Telemetry log cleared.");
-      });
+        if (window.bridge) {
+          window.setTimeout(async () => {
+            try {
+              await window.bridge.playSound?.("CloseButton");
+            } catch {}
+            try {
+              window.bridge.close?.();
+            } catch {}
+          }, closeDelay);
+        }
+      }
 
-      // Initial render
-      buildSlots();
-      updateOverall(0);
-      syncDispatchModeBadge();
-      setStatusPill("IDLE");
-      appendLog("text-sky-300", "READY", "Sandbox initialized. Click START 10x LOOP to run 10 cycles.");
+      btn.addEventListener("click", launchGameAndCloseWebView);
     })();
   </script>
 </body>
